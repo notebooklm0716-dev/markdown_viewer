@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Live Viewer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* Markdownの表示を整えるスタイル */
+        #preview-content h1 { @apply text-3xl font-bold border-b pb-2 mb-4 mt-6; }
+        #preview-content h2 { @apply text-2xl font-bold border-b pb-1 mb-3 mt-5; }
+        #preview-content h3 { @apply text-xl font-bold mb-2 mt-4; }
+        #preview-content p { @apply mb-4 leading-relaxed; }
+        #preview-content ul { @apply list-disc ml-6 mb-4; }
+        #preview-content ol { @apply list-decimal ml-6 mb-4; }
+        #preview-content code { @apply bg-gray-100 px-1 rounded text-pink-600 font-mono; }
+        #preview-content pre { @apply bg-gray-800 text-gray-100 p-4 rounded-lg overflow-x-auto mb-4; }
+        #preview-content pre code { @apply bg-transparent text-gray-100 p-0; }
+        #preview-content blockquote { @apply border-l-4 border-gray-300 pl-4 italic text-gray-600 mb-4; }
+        #preview-content table { @apply w-full border-collapse mb-4; }
+        #preview-content th, #preview-content td { @apply border border-gray-300 px-3 py-2 text-left; }
+        #preview-content th { @apply bg-gray-50 font-semibold; }
+        #preview-content a { @apply text-blue-600 hover:underline; }
+        #preview-content img { @apply max-w-full h-auto rounded shadow-sm my-4; }
+
+        /* 高さを固定するためのスタイル */
+        .editor-section { height: 30%; }
+        .preview-section { height: 70%; }
+        
+        /* 入力エリアの固定スタイル（黒背景・緑文字） */
+        .editor-dark-mode {
+            background-color: #1a1a1a;
+            color: #10b981; /* emerald-500相当の緑色 */
+        }
+    </style>
+</head>
+<body class="bg-white text-gray-900 h-screen flex flex-col overflow-hidden">
+
+    <!-- ヘッダー (固定高) -->
+    <header class="bg-white border-b shadow-sm p-3 z-10 flex-none">
+        <div class="max-w-full mx-auto flex justify-between items-center gap-4">
+            <h1 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text text-blue-500"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                Markdown ビューア
+            </h1>
+            
+            <div class="flex items-center gap-4">
+                <!-- ファイル選択ボタン -->
+                <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm transition font-medium flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-upload"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                    ファイル
+                    <input type="file" id="fileInput" accept=".md" class="hidden">
+                </label>
+                
+                <!-- クリアボタン -->
+                <button id="clearBtn" class="text-gray-500 hover:text-red-600 px-2 py-1.5 text-sm font-bold transition underline decoration-dotted underline-offset-4">
+                    クリア
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ (上下分割) -->
+    <main class="flex-1 flex flex-col overflow-hidden bg-white">
+        
+        <!-- 上部：入力セクション (高さ3割) -->
+        <section class="editor-section flex flex-col border-b relative">
+            <div class="absolute top-2 right-4 text-[10px] font-bold text-gray-500 pointer-events-none uppercase tracking-tighter z-10">
+                <span id="charCount">0 文字</span>
+            </div>
+            <!-- 背景：黒、文字：緑をクラスで固定 -->
+            <textarea id="editor" class="flex-1 w-full p-6 focus:outline-none resize-none font-mono text-sm leading-relaxed editor-dark-mode" placeholder=""></textarea>
+        </section>
+
+        <!-- 下部：プレビューセクション (高さ7割) -->
+        <section class="preview-section flex flex-col bg-white overflow-y-auto">
+            <div id="preview-content" class="p-6 md:p-12 max-w-4xl mx-auto w-full bg-white">
+                <!-- パースされたHTMLがここに挿入されます -->
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const editor = document.getElementById('editor');
+        const previewContent = document.getElementById('preview-content');
+        const fileInput = document.getElementById('fileInput');
+        const clearBtn = document.getElementById('clearBtn');
+        const charCount = document.getElementById('charCount');
+        
+        // Marked.js の設定
+        marked.setOptions({
+            gfm: true,
+            breaks: true,
+            headerIds: true,
+            mangle: false
+        });
+
+        function updatePreview() {
+            const text = editor.value;
+            previewContent.innerHTML = marked.parse(text);
+            charCount.textContent = `${text.length} 文字`;
+        }
+
+        editor.addEventListener('input', updatePreview);
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                editor.value = event.target.result;
+                updatePreview();
+            };
+            reader.readAsText(file);
+        });
+
+        clearBtn.addEventListener('click', () => {
+            editor.value = '';
+            updatePreview();
+            editor.focus();
+        });
+
+        window.onload = () => {
+            editor.value = "";
+            updatePreview();
+        };
+    </script>
+</body>
+</html>
